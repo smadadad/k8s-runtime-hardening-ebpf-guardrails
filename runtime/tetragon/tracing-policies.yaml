@@ -1,0 +1,82 @@
+# Tetragon eBPF runtime detection. Policies start in observe (Post) mode so
+# you can tune false positives; switch to Sigkill only after a baseline.
+# 1) Outbound connections to common mining-pool (stratum) ports.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: detect-miner-pool-connections
+spec:
+  kprobes:
+    - call: "tcp_connect"
+      syscall: false
+      args:
+        - index: 0
+          type: "sock"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "DPort"
+              values:
+                - "3333"
+                - "4444"
+                - "5555"
+                - "14444"
+          matchActions:
+            - action: Post
+              # To enforce later: replace with `action: Sigkill`
+---
+# 2) Reads of sensitive credential files from inside containers.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: detect-sensitive-file-access
+spec:
+  kprobes:
+    - call: "security_file_permission"
+      syscall: false
+      return: true
+      args:
+        - index: 0
+          type: "file"
+        - index: 1
+          type: "int"
+      returnArg:
+        index: 0
+        type: "int"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Equal"
+              values:
+                - "/etc/shadow"
+                - "/etc/kubernetes/pki/ca.key"
+            - index: 1
+              operator: "Equal"
+              values:
+                - "4" # MAY_READ
+          matchActions:
+            - action: Post
+---
+# 3) Interactive shells spawned inside tenant workloads.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: detect-shell-in-tenant
+  namespace: tenant-a
+spec:
+  kprobes:
+    - call: "sys_execve"
+      syscall: true
+      args:
+        - index: 0
+          type: "string"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Postfix"
+              values:
+                - "/sh"
+                - "/bash"
+                - "/dash"
+          matchActions:
+            - action: Post

@@ -1,0 +1,24 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-hardening-tests
+policies:
+  - ../policies/kyverno/pod-hardening.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: pod-hardening
+    rule: no-privileged-containers
+    kind: Pod
+    resources: [bad-privileged]
+    result: fail
+  - policy: pod-hardening
+    rule: no-privileged-containers
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: no-host-namespaces
+    kind: Pod
+    resources: [bad-hostnet]
+    result: fail

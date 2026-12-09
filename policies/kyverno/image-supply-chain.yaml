@@ -1,0 +1,39 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: image-supply-chain
+  annotations:
+    policies.kyverno.io/title: Approved registries and pinned tags
+    policies.kyverno.io/category: Supply Chain
+    policies.kyverno.io/severity: medium
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: approved-registries
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      validate:
+        message: "Images must come from ghcr.io/smadadad/ (edit this list for your registry)."
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/smadadad/*"
+
+    - name: disallow-latest-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "Use an explicit version tag or digest, not ':latest' or no tag."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

@@ -1,0 +1,53 @@
+# Zero-trust networking for tenant-a using CiliumNetworkPolicy.
+# 1) default deny both directions, 2) allow DNS only to kube-dns,
+# 3) allow ingress to demo-api only from pods labelled role=frontend
+#    in the same namespace, on 8080 only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny
+  namespace: tenant-a
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: tenant-a
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: frontend-to-demo-api
+  namespace: tenant-a
+spec:
+  endpointSelector:
+    matchLabels:
+      app: demo-api
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            role: frontend
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

@@ -1,0 +1,40 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: yamllint
+        run: |
+          pip install yamllint
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" policies network runtime manifests tests
+
+      - name: hadolint
+        run: docker run --rm -i hadolint/hadolint < app/Dockerfile
+
+      - name: kubeconform (core manifests; CRDs skipped)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -strict -ignore-missing-schemas -summary manifests/
+
+      - name: kyverno policy tests
+        run: |
+          curl -sSL https://github.com/kyverno/kyverno/releases/latest/download/kyverno-cli_linux_x86_64.tar.gz | tar xz
+          ./kyverno test tests/
+
+      - name: trivy config scan
+        uses: aquasecurity/trivy-action@master  # pin to a release SHA in production
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"

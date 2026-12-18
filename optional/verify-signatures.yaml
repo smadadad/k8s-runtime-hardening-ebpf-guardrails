@@ -1,0 +1,28 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-tenant-signatures
+spec:
+  validationFailureAction: Audit
+  background: true
+  rules:
+    - name: verify-cosign
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaceSelector:
+                matchExpressions:
+                  - key: tenant
+                    operator: Exists
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/smadadad/*"
+          required: true
+          mutateDigest: false
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keys:
+                    publicKeys: |-
+                      REPLACE_WITH_COSIGN_PUBLIC_KEY_PEM

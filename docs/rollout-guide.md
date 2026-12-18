@@ -1,63 +1,100 @@
-# Rollout guide: Audit first, then Enforce
+# Audit-first rollout
 
-Turning on Enforce cold is how you break legitimate workloads at 2 a.m.
-The prod-reference profile therefore starts in **Audit**.
+Install the chart versions in [kind-up.sh](../scripts/kind-up.sh) on a
+compatible cluster. Review the [Kyverno HA values](../overlays/prod-reference/helm-values/kyverno-values.yaml)
+before using them. Check replica placement, webhook availability, namespace
+exclusions and who may create exceptions. The kind run used chart defaults.
 
-## 1. Install pinned versions
+## Compare Enforce and Audit on kind
 
-Pin chart versions (Cilium, Tetragon, Kyverno) instead of tracking latest.
-Install Kyverno with `overlays/prod-reference/helm-values/kyverno-values.yaml`
-(3 admission replicas, system namespaces excluded). Verify the value keys
-against the chart version you pin.
-
-## 2. Apply policies in Audit
+Start from the running README lab. Copy the demo Pod spec and change only
+the read-only root setting. This keeps the probe compatible with restricted
+Pod Security Admission. The example uses jq.
 
 ```bash
+kubectl -n tenant-a get deploy demo-api -o json | jq '
+  {apiVersion:"v1", kind:"Pod", metadata:{name:"audit-example",namespace:"tenant-a"},
+   spec:.spec.template.spec} |
+  .spec.containers[0].securityContext.readOnlyRootFilesystem=false
+' > /tmp/audit-example.json
+kubectl create --dry-run=server -f /tmp/audit-example.json
 kubectl apply -k overlays/prod-reference
+kubectl get clusterpolicy
+kubectl create -f /tmp/audit-example.json
+kubectl get policyreport -A
+kubectl get policyreport -n tenant-a -o yaml
 ```
 
-Nothing is blocked yet; violations are recorded.
+Allow time for reconciliation. Match the report by resource name and check
+the failing rule. Delete the probe with `kubectl -n tenant-a delete pod audit-example`.
+Audit changes only Kyverno. Cilium and Pod Security Admission remain active.
 
-## 3. Read the reports
+## Promotion and rollback
 
-```bash
-kubectl get clusterpolicy                      # all should be READY
-kubectl get policyreport -A                    # per-namespace results
-kubectl get policyreport -n tenant-a -o yaml | grep -B2 -A6 "result: fail"
+Fix failing workloads or document narrowly scoped exceptions. In a separate
+overlay, target one ClusterPolicy at a time and set
+`spec.validationFailureAction` to `Enforce`. Watch admission errors and
+deployment rollouts. Reapply the unchanged prod-reference overlay to return
+to Audit. Check per-rule `failureAction` support before upgrading Kyverno.
+
+Stream events from the Tetragon agent on each relevant node with
+`kubectl -n kube-system exec POD -c tetragon -- tetra getevents -o compact`.
+The supplied actions are `Post`. Only after reviewing legitimate traffic
+should you consider the [Sigkill patch](../overlays/prod-reference/patches/tetragon-sigkill.yaml).
+Target only the TracingPolicy named `detect-miner-pool-connections`.
+A false positive would terminate a real process.
+
+## Lab validation
+
+2026-12-18, kind v0.31.0, Kubernetes v1.32.2, WSL2 kernel
+6.6.87.2-microsoft-standard-WSL2. Chart versions were Cilium 1.17.6,
+Tetragon 1.4.1 and Kyverno 3.4.4. Both agents listed all three policies
+as enabled. Selected output follows, with long lines shortened.
+
+```text
+1. Privileged container
+Error from server (Forbidden): pods "bad-priv" is forbidden: violates PodSecurity "restricted:latest": privileged
+2. Root container with :latest
+Error from server (Forbidden): pods "bad-root" is forbidden: violates PodSecurity "restricted:latest"
+runAsUser=0 (pod must not set runAsUser=0)
+3. Shell execution
+deployment "demo-api" successfully rolled out
+uid=10001(app) gid=10001(app) groups=10001(app)
+process tenant-a/demo-api-d9fc47fcd-9t6hj /bin/sh -c id
+4. External TCP connection
+TCP 1.1.1.1:443 timed out
 ```
 
-For each failure decide: fix the workload (preferred) or add a documented
-Kyverno `PolicyException`. Do not weaken the rule to make the report green.
+The worker's `cilium-dbg monitor -t drop` showed the repeated probe.
 
-## 4. Flip to Enforce one policy at a time
-
-Change one policy's `validationFailureAction` to `Enforce`, apply, and watch
-deployments for a day before the next. Keep the rollback to one command
-(`kubectl apply -k overlays/prod-reference` restores Audit).
-
-## 5. Tetragon: observe, baseline, then enforce
-
-```bash
-kubectl -n kube-system exec ds/tetragon -c tetragon -- tetra getevents -o compact
+```text
+xx drop (Policy denied) flow 0x67bf3b3d to endpoint 0, ifindex 27, file bpf_lxc.c:1364, , identity 4577->world: 10.0.0.186:43546 -> 1.1.1.1:443 tcp SYN
 ```
 
-Collect events for a representative period. If nothing legitimate triggers a
-policy, enable `overlays/prod-reference/patches/tetragon-sigkill.yaml` (see
-the commented patch in that overlay's kustomization).
+Kyverno Enforce, server dry run
 
-## 6. Failure modes to decide on deliberately
+```text
+resource Pod/tenant-a/audit-example was blocked due to the following policies
 
-- **Admission webhook down:** with a failing webhook a cluster can refuse new
-  pods. HA replicas and excluded system namespaces reduce the risk; choose
-  the failure policy knowingly.
-- **Kyverno version drift:** newer releases move `validationFailureAction`
-  into per-rule `failureAction`. Check release notes when upgrading.
-- **Blast radius of Sigkill:** a false positive kills a real process.
+pod-hardening:
+  read-only-root-filesystem: 'validation error: readOnlyRootFilesystem must be true;
+```
 
-## Validation status
+After applying prod-reference, selected output from creation, pod status,
+`kubectl get policyreport -A` and the report results
 
-The lab profile is meant to be run on kind (`make lab-up`). The
-prod-reference profile has **not** been validated on a production cluster.
-Record where and when it was validated here once it has been:
+```text
+pod/audit-example created
+audit-example              1/1     Running   0          24s
+
+NAMESPACE  NAME                                   KIND  NAME           PASS  FAIL  WARN  ERROR  SKIP  AGE
+tenant-a   0d99c8b4-6c11-4bf1-887b-bf14ef30066d   Pod   audit-example  8     1     0     0      0     2s
+
+policy : pod-hardening
+rule   : read-only-root-filesystem
+result : fail
+```
+
+## Managed clusters
 
 - [ ] Validated on a managed cluster (AKS/EKS): _date, cluster version, notes_

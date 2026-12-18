@@ -59,11 +59,15 @@ different build dates made (2) less likely than (1).
 | `cap_drop: [ALL]` | removes Linux capabilities | `capabilities.drop: ["ALL"]` | Kyverno `drop-all-capabilities` |
 | `no-new-privileges: true` | blocks setuid escalation | `allowPrivilegeEscalation: false` | Kyverno `no-privilege-escalation` |
 | `read_only: true` | no writes to root FS | `readOnlyRootFilesystem: true` | Kyverno `read-only-root-filesystem` |
-| `tmpfs: /tmp:noexec,nosuid` | writable scratch that cannot run binaries | `emptyDir` (`medium: Memory`) | see note below |
+| `tmpfs: /tmp:noexec,nosuid` | writable scratch that cannot run binaries | `emptyDir` at `/tmp` | see note below |
 | CPU / memory limits | cgroup ceiling | `resources.limits`, ResourceQuota | Kyverno `require-cpu-memory-limits` |
 | (not in Compose) | stop outbound to mining pool | default-deny egress | Cilium policies |
 | (not in Compose) | see shells, pool connects | eBPF tracing | Tetragon policies |
 
-Note: Kubernetes has no `noexec` mount option on `emptyDir`. The read-only
-root filesystem, dropped capabilities and Tetragon detection cover that gap
-in this repo, and it is a known difference from the Compose setup.
+Kubernetes has no `noexec` mount option on `emptyDir`.
+
+The read-only root filesystem limits where a process can write. Dropping
+capabilities limits privileged operations, and Tetragon can record matching
+shell executions. A process can still write and execute a binary in writable
+scratch space or pass a script to an interpreter. None of these controls
+makes the volume non-executable.

@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 permissions:
@@ -9,37 +9,23 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-
-      - name: yamllint
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install check tools
+        shell: bash
         run: |
-          pip install yamllint
-          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" base overlays tests
-
-      - name: hadolint
-        run: docker run --rm -i hadolint/hadolint < app/Dockerfile
-
-      - name: kustomize build both overlays
-        run: |
-          kubectl kustomize overlays/lab > /dev/null
-          kubectl kustomize overlays/prod-reference > /dev/null
-
-      - name: kubeconform (core manifests; CRDs skipped)
-        run: |
-          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
-          ./kubeconform -strict -ignore-missing-schemas -summary base/tenants/
-
-      - name: kyverno policy tests
-        run: |
-          curl -sSL https://github.com/kyverno/kyverno/releases/latest/download/kyverno-cli_linux_x86_64.tar.gz | tar xz
-          ./kyverno test tests/
-
-      - name: trivy config scan
-        uses: aquasecurity/trivy-action@master  # pin to a release SHA in production
-        with:
-          scan-type: config
-          scan-ref: .
-          severity: HIGH,CRITICAL
-          exit-code: "1"
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 -m venv checks
+          checks/bin/pip install yamllint==1.37.1
+          cd checks/bin
+          gh=https://github.com
+          curl -fsSL "$gh/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64" -o hadolint
+          chmod +x hadolint
+          curl -fsSL "$gh/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.1/kustomize_v5.7.1_linux_amd64.tar.gz" | tar xz kustomize
+          curl -fsSL "$gh/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          curl -fsSL "$gh/kyverno/kyverno/releases/download/v1.14.4/kyverno-cli_v1.14.4_linux_x86_64.tar.gz" | tar xz kyverno
+          curl -fsSL "$gh/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz" | tar xz trivy
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: make lint test scan

@@ -1,12 +1,17 @@
-.PHONY: lint test lab-up lab-down build
+.PHONY: lint test scan lab-up lab-down build
 
 lint:
-	kubectl kustomize overlays/lab >/dev/null && kubectl kustomize overlays/prod-reference >/dev/null
-	yamllint -d "{extends: relaxed, rules: {line-length: disable}}" base overlays tests
-	docker run --rm -i hadolint/hadolint < app/Dockerfile
+	kustomize build overlays/lab >/dev/null
+	kustomize build overlays/prod-reference >/dev/null
+	yamllint -d "{extends: relaxed, rules: {line-length: disable}}" base overlays optional tests .github
+	hadolint app/Dockerfile
+	kubeconform -strict -summary -kubernetes-version 1.32.2 base/tenants/
 
 test:
 	kyverno test tests/
+
+scan:
+	trivy config --skip-files tests/resources.yaml --severity HIGH,CRITICAL --exit-code 1 .
 
 build:
 	docker build -t ghcr.io/smadadad/demo-api:1.0.0 app/

@@ -1,0 +1,8 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata:
+  name: tenant-labels
+namespaceSelector:
+  - name: tenant-a
+    labels:
+      tenant: tenant-a

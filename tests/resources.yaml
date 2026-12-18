@@ -2,33 +2,37 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: good-pod
-  namespace: default
+  namespace: tenant-a
 spec:
   containers:
     - name: app
       image: ghcr.io/smadadad/demo-api:1.0.0
       securityContext:
         privileged: false
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        limits:
+          cpu: 250m
+          memory: 128Mi
 ---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: bad-privileged
-  namespace: default
-spec:
-  containers:
-    - name: app
-      image: ghcr.io/smadadad/demo-api:1.0.0
-      securityContext:
-        privileged: true
----
-apiVersion: v1
-kind: Pod
-metadata:
-  name: bad-hostnet
-  namespace: default
+  name: bad-pod
+  namespace: tenant-a
 spec:
   hostNetwork: true
   containers:
     - name: app
-      image: ghcr.io/smadadad/demo-api:1.0.0
+      image: docker.io/library/nginx:latest
+      securityContext:
+        privileged: true
+        runAsNonRoot: false
+        allowPrivilegeEscalation: true
+        readOnlyRootFilesystem: false
+        capabilities:
+          drop: ["CHOWN"]

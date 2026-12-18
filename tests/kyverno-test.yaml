@@ -1,16 +1,83 @@
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:
-  name: pod-hardening-tests
+  name: tenant-admission
 policies:
   - ../base/kyverno/pod-hardening.yaml
+  - ../base/kyverno/image-supply-chain.yaml
 resources:
   - resources.yaml
+variables: values.yaml
 results:
   - policy: pod-hardening
-    rule: no-privileged-containers
+    rule: run-as-non-root
     kind: Pod
-    resources: [bad-privileged]
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: run-as-non-root
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: pod-hardening
+    rule: no-privilege-escalation
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: no-privilege-escalation
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: pod-hardening
+    rule: read-only-root-filesystem
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: read-only-root-filesystem
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: pod-hardening
+    rule: drop-all-capabilities
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: drop-all-capabilities
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: pod-hardening
+    rule: require-cpu-memory-limits
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: require-cpu-memory-limits
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: image-supply-chain
+    rule: approved-registries
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: image-supply-chain
+    rule: approved-registries
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: image-supply-chain
+    rule: disallow-latest-tag
+    kind: Pod
+    resources: [good-pod]
+    result: pass
+  - policy: image-supply-chain
+    rule: disallow-latest-tag
+    kind: Pod
+    resources: [bad-pod]
     result: fail
   - policy: pod-hardening
     rule: no-privileged-containers
@@ -18,7 +85,17 @@ results:
     resources: [good-pod]
     result: pass
   - policy: pod-hardening
+    rule: no-privileged-containers
+    kind: Pod
+    resources: [bad-pod]
+    result: fail
+  - policy: pod-hardening
     rule: no-host-namespaces
     kind: Pod
-    resources: [bad-hostnet]
+    resources: [good-pod]
+    result: pass
+  - policy: pod-hardening
+    rule: no-host-namespaces
+    kind: Pod
+    resources: [bad-pod]
     result: fail

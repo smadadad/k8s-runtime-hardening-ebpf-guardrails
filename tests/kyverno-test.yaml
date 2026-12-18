@@ -3,7 +3,7 @@ kind: Test
 metadata:
   name: pod-hardening-tests
 policies:
-  - ../policies/kyverno/pod-hardening.yaml
+  - ../base/kyverno/pod-hardening.yaml
 resources:
   - resources.yaml
 results:

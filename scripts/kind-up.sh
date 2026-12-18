@@ -4,6 +4,7 @@
 set -euo pipefail
 
 CLUSTER="${CLUSTER:-hardening-lab}"
+# PROFILE=lab (Enforce, default) or prod-reference (Audit). Use lab on kind.
 
 cat <<EOF | kind create cluster --name "$CLUSTER" --config -
 kind: Cluster
@@ -26,7 +27,5 @@ helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace --w
 kubectl create namespace tenant-a --dry-run=client -o yaml | kubectl apply -f -
 kubectl label namespace tenant-a tenant=tenant-a --overwrite
 
-kubectl apply -f policies/kyverno/
-kubectl apply -f network/cilium/
-kubectl apply -f runtime/tetragon/
+kubectl apply -k "overlays/${PROFILE:-lab}"
 echo "Lab ready. Try: scripts/demo-attack-sim.sh"

@@ -1,0 +1,25 @@
+# Helm values for the Kyverno install in the prod-reference profile.
+# Key names follow the Kyverno 3.x chart; verify against the chart version
+# you pin, because values change between releases.
+#
+#   helm upgrade --install kyverno kyverno/kyverno -n kyverno \
+#     --create-namespace --version <PINNED> -f kyverno-values.yaml
+
+admissionController:
+  # HA: if every admission pod is down, a Fail webhook can block pod creation
+  # cluster-wide. Run several replicas and spread them across nodes.
+  replicas: 3
+
+config:
+  webhooks:
+    # Never evaluate Kyverno or system namespaces against tenant policy.
+    - namespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: NotIn
+            values: ["kube-system", "kyverno"]
+
+features:
+  policyExceptions:
+    # Allows documented, reviewable exceptions instead of weakening a rule.
+    enabled: true

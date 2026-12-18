@@ -1,7 +1,8 @@
 .PHONY: lint test lab-up lab-down build
 
 lint:
-	yamllint -d "{extends: relaxed, rules: {line-length: disable}}" policies network runtime manifests tests
+	kubectl kustomize overlays/lab >/dev/null && kubectl kustomize overlays/prod-reference >/dev/null
+	yamllint -d "{extends: relaxed, rules: {line-length: disable}}" base overlays tests
 	docker run --rm -i hadolint/hadolint < app/Dockerfile
 
 test:

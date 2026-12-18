@@ -16,15 +16,20 @@ jobs:
       - name: yamllint
         run: |
           pip install yamllint
-          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" policies network runtime manifests tests
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" base overlays tests
 
       - name: hadolint
         run: docker run --rm -i hadolint/hadolint < app/Dockerfile
 
+      - name: kustomize build both overlays
+        run: |
+          kubectl kustomize overlays/lab > /dev/null
+          kubectl kustomize overlays/prod-reference > /dev/null
+
       - name: kubeconform (core manifests; CRDs skipped)
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
-          ./kubeconform -strict -ignore-missing-schemas -summary manifests/
+          ./kubeconform -strict -ignore-missing-schemas -summary base/tenants/
 
       - name: kyverno policy tests
         run: |

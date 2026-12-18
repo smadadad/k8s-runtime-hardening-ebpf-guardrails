@@ -132,6 +132,67 @@ rule   : read-only-root-filesystem
 result : fail
 ```
 
+### Tetragon events
+
+On 2026-12-18 the worker was running Tetragon 1.4.1. The namespace-filtered
+stream showed process starts but missed the kprobes. The worker stream
+without that filter showed kprobes with incomplete process metadata.
+The PIDs below matched process starts in the same capture. No hook or
+selector changes were needed.
+
+```bash
+kubectl -n kube-system exec tetragon-fnlht -c tetragon -- tetra getevents -o json
+```
+
+The demo pod was `demo-api-d9fc47fcd-dbwjb`. A Python subprocess ran
+`/bin/sh -c id` and the parent attempted TCP to the documentation address
+192.0.2.1 on port 3333. Opening the real file as UID 10001 failed before
+the read hook. The two commands returned these errors.
+
+```text
+TimeoutError: timed out
+PermissionError: [Errno 13] Permission denied: '/etc/shadow'
+```
+
+For a positive read control, a separate `file-check` pod used the demo
+security settings and an emptyDir mounted over `/etc`. It wrote and read
+the seven bytes `fixture` at `/etc/shadow`. No credential contents were
+used. The hook saw MAY_READ (4) and returned 0.
+
+Selected fields from `tetra getevents`, grouped by UTC timestamp and PID
+
+```text
+32278 /bin/sh demo-api-d9fc47fcd-dbwjb
+2026-12-18T05:11:41.876266591Z {"function_name": "__x64_sys_execve", "args": [{"string_arg": "/bin/sh"}], "action": "KPROBE_ACTION_POST", "policy_name": "detect-shell-in-tenant"}
+
+32272 /usr/local/bin/python demo-api-d9fc47fcd-dbwjb
+2026-12-18T05:11:42.287664094Z {"function_name": "tcp_connect", "args": [{"sock_arg": {"family": "AF_INET", "type": "SOCK_STREAM", "protocol": "IPPROTO_TCP", "saddr": "10.0.1.230", "daddr": "192.0.2.1", "sport": 47118, "dport": 3333, "cookie": "18446630404720843264", "state": "TCP_SYN_SENT"}}], "action": "KPROBE_ACTION_POST", "policy_name": "detect-miner-pool-connections"}
+
+32310 /usr/local/bin/python file-check
+2026-12-18T05:11:50.451488881Z {"function_name": "security_file_permission", "args": [{"file_arg": {"path": "/etc/shadow", "permission": "-rw-r--r--"}}, {"int_arg": 4}], "action": "KPROBE_ACTION_POST", "policy_name": "detect-sensitive-file-access", "return": {"int_arg": 0}}
+```
+
+### Sigkill and rollback
+
+On the disposable lab only, the JSON patch targeted the pool policy.
+It applies across the cluster. The probe was a separate exec process.
+Reapplying prod-reference restored Post before the repeat connection.
+
+```text
+tracingpolicy.cilium.io/detect-miner-pool-connections patched
+33817 /usr/local/bin/python demo-api-d9fc47fcd-dbwjb
+2026-12-18T05:22:03.678009139Z {"function_name": "tcp_connect", "args": [{"sock_arg": {"family": "AF_INET", "type": "SOCK_STREAM", "protocol": "IPPROTO_TCP", "saddr": "10.0.1.230", "daddr": "192.0.2.1", "sport": 60002, "dport": 3333, "cookie": "18446630402175300864", "state": "TCP_SYN_SENT"}}], "action": "KPROBE_ACTION_SIGKILL", "policy_name": "detect-miner-pool-connections"}
+command terminated with exit code 137
+kubectl exit=137
+tracingpolicy.cilium.io/detect-miner-pool-connections configured
+Post
+33894 /usr/local/bin/python demo-api-d9fc47fcd-dbwjb
+2026-12-18T05:22:15.980822590Z {"function_name": "tcp_connect", "args": [{"sock_arg": {"family": "AF_INET", "type": "SOCK_STREAM", "protocol": "IPPROTO_TCP", "saddr": "10.0.1.230", "daddr": "192.0.2.1", "sport": 35366, "dport": 3333, "cookie": "18446630404152789248", "state": "TCP_SYN_SENT"}}], "action": "KPROBE_ACTION_POST", "policy_name": "detect-miner-pool-connections"}
+TimeoutError: timed out
+command terminated with exit code 1
+restored exit=1
+```
+
 ## Managed clusters
 
 - [ ] Validated on a managed cluster (AKS/EKS): _date, cluster version, notes_

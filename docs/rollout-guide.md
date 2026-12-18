@@ -71,6 +71,43 @@ The worker's `cilium-dbg monitor -t drop` showed the repeated probe.
 xx drop (Policy denied) flow 0x67bf3b3d to endpoint 0, ifindex 27, file bpf_lxc.c:1364, , identity 4577->world: 10.0.0.186:43546 -> 1.1.1.1:443 tcp SYN
 ```
 
+### Admission attribution
+
+The first two requests stopped at restricted PSA. The repeat run of
+`scripts/demo-attack-sim.sh` used a temporary namespace with restricted PSA
+and the tenant label. This avoids the LimitRange in tenant-a, which adds
+limits before Kyverno sees a Pod. Server dry runs reached the live webhook
+without pulling images. The baseline succeeded. Each change below produced
+one rule failure. The last Pod kept the pod-level non-root setting.
+
+```text
+pod/baseline created (server dry run)
+Error from server: error when creating "STDIN": admission webhook "validate.kyverno.svc-fail" denied the request:
+
+image-supply-chain:
+  approved-registries: 'validation error: Images must come from ghcr.io/smadadad/
+    (edit this list for your registry). rule approved-registries failed at path /spec/containers/0/image/'
+
+image-supply-chain:
+  disallow-latest-tag: 'validation error: Use an explicit version tag or digest, not
+    '':latest'' or no tag. rule disallow-latest-tag failed at path /spec/containers/0/image/'
+
+pod-hardening:
+  require-cpu-memory-limits: 'validation error: CPU and memory limits are required
+    (cgroup containment). rule require-cpu-memory-limits failed at path /spec/containers/0/resources/limits/'
+
+pod-hardening:
+  read-only-root-filesystem: 'validation error: readOnlyRootFilesystem must be true;
+    mount an emptyDir for scratch space. rule read-only-root-filesystem failed at
+    path /spec/containers/0/securityContext/readOnlyRootFilesystem/'
+
+pod-hardening:
+  run-as-non-root: 'validation error: Containers must set securityContext.runAsNonRoot=true.
+    rule run-as-non-root failed at path /spec/containers/0/securityContext/runAsNonRoot/'
+```
+
+### Audit comparison
+
 Kyverno Enforce, server dry run
 
 ```text
@@ -85,10 +122,10 @@ After applying prod-reference, selected output from creation, pod status,
 
 ```text
 pod/audit-example created
-audit-example              1/1     Running   0          24s
+audit-example              1/1     Running   0          22s
 
 NAMESPACE  NAME                                   KIND  NAME           PASS  FAIL  WARN  ERROR  SKIP  AGE
-tenant-a   0d99c8b4-6c11-4bf1-887b-bf14ef30066d   Pod   audit-example  8     1     0     0      0     2s
+tenant-a   5626207e-d86c-415a-ab20-efe0d612ed0e   Pod   audit-example  8     1     0     0      0     1s
 
 policy : pod-hardening
 rule   : read-only-root-filesystem

@@ -1,5 +1,3 @@
-# Example tenant namespace: Pod Security Admission + quota + limits + a
-# fully hardened workload that satisfies every policy in policies/.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -73,7 +71,6 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          # Replace with your registry; policies only allow approved registries.
           image: ghcr.io/smadadad/demo-api:1.0.0
           ports:
             - containerPort: 8080

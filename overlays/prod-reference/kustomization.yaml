@@ -1,7 +1,3 @@
-# Production-reference profile (NOT yet validated on a live production cluster).
-# Starts in AUDIT: violations are recorded in PolicyReports but nothing is
-# blocked. After reviewing reports (see docs/rollout-guide.md), flip to
-# Enforce by changing "Audit" below, one policy at a time if you prefer.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -13,8 +9,3 @@ patches:
       - op: replace
         path: /spec/validationFailureAction
         value: Audit
-  # Uncomment ONLY after baselining Tetragon events (docs/rollout-guide.md):
-  # - path: patches/tetragon-sigkill.yaml
-  #   target:
-  #     kind: TracingPolicy
-  #     name: detect-miner-pool-connections

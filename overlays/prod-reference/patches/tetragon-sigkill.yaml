@@ -1,6 +1,3 @@
-# Enforcement step for the mining-pool policy: kill the process that opens
-# the connection instead of only logging it. Only apply after you have
-# confirmed in observe mode that nothing legitimate uses these ports.
 - op: replace
   path: /spec/kprobes/0/selectors/0/matchActions/0/action
   value: Sigkill

@@ -1,6 +1,3 @@
-# Tetragon eBPF runtime detection. Policies start in observe (Post) mode so
-# you can tune false positives; switch to Sigkill only after a baseline.
-# 1) Outbound connections to common mining-pool (stratum) ports.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -23,9 +20,7 @@ spec:
                 - "14444"
           matchActions:
             - action: Post
-              # To enforce later: replace with `action: Sigkill`
 ---
-# 2) Reads of sensitive credential files from inside containers.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -57,7 +52,6 @@ spec:
           matchActions:
             - action: Post
 ---
-# 3) Interactive shells spawned inside tenant workloads.
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicyNamespaced
 metadata:

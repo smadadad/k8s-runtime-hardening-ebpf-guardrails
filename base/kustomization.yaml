@@ -1,7 +1,3 @@
-# Shared rules. Overlays decide HOW they are applied (Enforce vs Audit, etc).
-# Gatekeeper is intentionally excluded: it is the alternative engine shown
-# for comparison, and you should run only one admission engine per cluster.
-# The tenant namespace/workload lives in base/tenants and is applied separately.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

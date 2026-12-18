@@ -1,7 +1,3 @@
-# Kyverno admission policies: the "no hardening, no admission" baseline.
-# Each rule mirrors a control used to contain a cryptominer-style compromise:
-# non-root, no privilege escalation, dropped capabilities, read-only root FS,
-# and cgroup limits so a runaway process cannot starve the node.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:

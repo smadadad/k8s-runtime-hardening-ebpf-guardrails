@@ -1,13 +1,4 @@
-# Lab profile: Enforce immediately so the demo visibly denies bad pods.
-# Fine for a throwaway kind cluster; do NOT start a real cluster here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
-patches:
-  - target:
-      kind: ClusterPolicy
-    patch: |-
-      - op: replace
-        path: /spec/validationFailureAction
-        value: Enforce

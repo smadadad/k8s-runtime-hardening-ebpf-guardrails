@@ -1,7 +1,3 @@
-# Zero-trust networking for tenant-a using CiliumNetworkPolicy.
-# 1) default deny both directions, 2) allow DNS only to kube-dns,
-# 3) allow ingress to demo-api only from pods labelled role=frontend
-#    in the same namespace, on 8080 only.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

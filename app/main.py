@@ -1,8 +1,3 @@
-"""Tiny demo workload used to exercise the hardening controls.
-
-It only needs to listen on a non-privileged port, log to stdout and write
-scratch data to /tmp (the one writable mount under a read-only root FS).
-"""
 import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -23,7 +18,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-    def log_message(self, fmt, *args):  # log to stdout, not files
+    def log_message(self, fmt, *args):
         print(fmt % args, flush=True)
 
 

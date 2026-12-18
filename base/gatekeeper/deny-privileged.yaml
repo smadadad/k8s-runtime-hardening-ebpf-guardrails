@@ -1,5 +1,3 @@
-# OPA Gatekeeper equivalent of one Kyverno rule, so the repo shows both
-# engines. Use ONE engine per cluster in practice; this is for comparison.
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
 metadata:
